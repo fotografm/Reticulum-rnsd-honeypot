@@ -16,7 +16,8 @@
 #   HP_PORT      bind port                   (default 8000)
 #   HP_RNS_PY    python that can import RNS   (default python3; set to a pipx/venv python)
 #   HP_RNS_USER  run the announce feed as this user (default: current user)
-import json, os, re, subprocess, time
+#   HP_PCAP_DIR  dir of rotating 4242 pcaps  (default /var/log/honeypot/pcap; feeds :4242 history)
+import json, os, re, signal, subprocess, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 IFACE    = os.environ.get("HP_IFACE", "eth0")
@@ -25,6 +26,7 @@ HOST     = os.environ.get("HP_HOST", "127.0.0.1")
 PORT     = int(os.environ.get("HP_PORT", "8000"))
 RNS_PY   = os.environ.get("HP_RNS_PY", "python3")
 RNS_USER = os.environ.get("HP_RNS_USER", "")
+PCAP     = os.environ.get("HP_PCAP_DIR", "/var/log/honeypot/pcap")
 ANSI     = re.compile(r"\x1b\[[0-9;]*m")
 HERE     = os.path.dirname(os.path.abspath(__file__))
 
@@ -40,8 +42,12 @@ FEEDS = {
                "cmd": ["stdbuf","-oL","tail","-n","200","-F",LOGFILE]},
   "hub":      {"title": "tcpflow :4965 - outbound hub link", "mode": "stream",
                "cmd": ["tcpflow","-i",IFACE,"-c","-X","/dev/null","port","4965"]},
-  "bait4242": {"title": "tcpflow :4242 - honeypot listener", "mode": "stream",
-               "cmd": ["tcpflow","-i",IFACE,"-c","-X","/dev/null","port","4242"]},
+  "bait4242": {"title": "tcpflow :4242 - honeypot listener (history + timestamped live)", "mode": "stream", "max": 100000,
+               "cmd": ["bash","-c",
+                       'echo "=== captured 4242 history (oldest first, reassembled) ==="; '
+                       'for f in $(ls -1 ' + PCAP + '/4242-*.pcap 2>/dev/null | sort); do tcpflow -r "$f" -c -X /dev/null port 4242 2>/dev/null; done; '
+                       'echo "=== live (each line timestamped on arrival; needs moreutils ts) ==="; '
+                       'tcpflow -i ' + IFACE + ' -c -X /dev/null port 4242 2>/dev/null | ts "%F %T"']},
   "announces":{"title": "live announces - LXMF / propagation / nomadnet", "mode": "stream",
                "cmd": as_user([RNS_PY, os.path.join(HERE,"lxmf-announce-feed.py")])},
 }
@@ -59,13 +65,13 @@ PAGE = """<!doctype html><html><head><meta charset=utf-8><title>rnsd honeypot - 
  .dot{float:right}
 </style></head><body><div id=grid></div>
 <script>
-const FEEDS=__FEEDS__, MAX=600;
+const FEEDS=__FEEDS__, MAX=600;   // per-feed cap via f.max (see FEEDS)
 for(const f of FEEDS){
   const q=document.createElement('div');q.className='q';
   q.innerHTML='<h2><span class="t"></span><span class="dot">o</span></h2><pre></pre>';
   q.querySelector('.t').textContent=f.title;
   document.getElementById('grid').appendChild(q);
-  const pre=q.querySelector('pre'), dot=q.querySelector('.dot');
+  const pre=q.querySelector('pre'), dot=q.querySelector('.dot'), cap=f.max||MAX;
   const es=new EventSource('/stream/'+f.id);
   es.onopen =()=>{dot.textContent='\\u25cf';dot.style.color='#5f5';};
   es.onerror=()=>{dot.textContent='\\u25cf';dot.style.color='#f55';};
@@ -73,7 +79,7 @@ for(const f of FEEDS){
     if(f.mode==='poll'){pre.textContent=e.data;return;}
     pre.textContent+=e.data+'\\n';
     const L=pre.textContent.split('\\n');
-    if(L.length>MAX)pre.textContent=L.slice(-MAX).join('\\n');
+    if(L.length>cap)pre.textContent=L.slice(-cap).join('\\n');
     pre.scrollTop=pre.scrollHeight;
   };
 }
@@ -91,7 +97,7 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(out.encode("utf-8","replace")); self.wfile.flush()
     def do_GET(self):
         if self.path in ("/","/index.html"):
-            feeds=[{"id":k,"title":FEEDS[k]["title"],"mode":FEEDS[k]["mode"]} for k in ORDER]
+            feeds=[{"id":k,"title":FEEDS[k]["title"],"mode":FEEDS[k]["mode"],"max":FEEDS[k].get("max",0)} for k in ORDER]
             body=PAGE.replace("__FEEDS__", json.dumps(feeds)).encode()
             self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
             self.send_header("Content-Length",str(len(body))); self.end_headers()
@@ -107,13 +113,16 @@ class H(BaseHTTPRequestHandler):
         self.send_error(404)
     def _stream(self, spec):
         p=subprocess.Popen(spec["cmd"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                           text=True,errors="replace",bufsize=1)
+                           text=True,errors="replace",bufsize=1,start_new_session=True)
         try:
-            for line in p.stdout: self._send(line.rstrip("\n"))
+            for line in iter(p.stdout.readline, ""): self._send(line.rstrip("\n"))
         finally:
-            p.terminate()
+            try: os.killpg(os.getpgid(p.pid), signal.SIGTERM)
+            except Exception: pass
             try: p.wait(timeout=3)
-            except Exception: p.kill()
+            except Exception:
+                try: os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+                except Exception: pass
     def _poll(self, spec):
         while True:
             try:

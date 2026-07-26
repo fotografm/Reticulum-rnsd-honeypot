@@ -171,7 +171,10 @@ pick a live one.
 into a 2×2 grid over Server-Sent Events: the rnsd log, `tcpflow` on the hub link,
 `tcpflow` on 4242, and a live **LXMF / propagation / nomadnet announce feed**
 (`lxmf-announce-feed.py`, which attaches to the running rnsd as a shared-instance
-client).
+client). The **:4242 pane** first replays the captured pcap history
+(`HP_PCAP_DIR`, oldest-first) so it survives restarts, then follows live with each
+line timestamped (`ts` from `moreutils`); per-pane scrollback is an optional `max`
+in the `FEEDS` dict.
 
 > ⚠️ This runs a service **on** the honeypot, which is the one thing the Security
 > section says to avoid. It's deliberately minimal, **read-only**, makes no
@@ -191,10 +194,11 @@ sudo systemctl enable --now honeypot-dashboard.service
 ```
 
 Config is all via environment (`HP_IFACE`, `HP_LOGFILE`, `HP_HOST`, `HP_PORT`,
-`HP_RNS_PY`, `HP_RNS_USER`); the four panes are an editable `FEEDS` dict at the top
-of the script. Note `rns` installed via `pipx` lives in a venv whose `python`
-isn't on root's `PATH` — point `HP_RNS_PY` at it (find it from the `rnsd`
-entry-point's shebang).
+`HP_RNS_PY`, `HP_RNS_USER`, `HP_PCAP_DIR`); the four panes are an editable `FEEDS`
+dict at the top of the script, each with an optional `max` scrollback. The live
+`:4242` timestamps need `ts` (`sudo apt install moreutils`). Note `rns` installed
+via `pipx` lives in a venv whose `python` isn't on root's `PATH` — point
+`HP_RNS_PY` at it (find it from the `rnsd` entry-point's shebang).
 
 ## License
 
