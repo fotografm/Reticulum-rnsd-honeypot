@@ -1,0 +1,16 @@
+[Unit]
+Description=Reticulum honeypot pcap capture (tcp/4242)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Replace IFACE with this host's network interface (find it with: ip -br addr).
+# %%Y%%m... is doubled because systemd treats a single % as a specifier.
+ExecStartPre=/bin/mkdir -p /var/log/honeypot/pcap
+ExecStart=/usr/bin/tcpdump -i IFACE -nn -U -Z root -w /var/log/honeypot/pcap/4242-%%Y%%m%%d-%%H%%M%%S.pcap -G 3600 port 4242
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

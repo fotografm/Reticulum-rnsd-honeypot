@@ -1,0 +1,17 @@
+[Unit]
+Description=rnsd honeypot (Reticulum TCPServerInterface :4242)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Replace 'honeypot' with the account that owns ~/.reticulum and installed rnsd.
+# rnsd -s logs to that user's ~/.reticulum/logfile (which the collector reads).
+User=honeypot
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/honeypot/.local/bin/rnsd -s
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

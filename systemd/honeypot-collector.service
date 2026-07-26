@@ -1,0 +1,11 @@
+[Unit]
+Description=Reticulum honeypot collector (pcap + rnsd log -> JSONL + SQLite)
+After=honeypot-capture.service
+
+[Service]
+Type=oneshot
+# If rnsd runs as a non-root user, point the collector at its log so it can
+# correlate RNS events (otherwise it still processes the pcaps fine):
+# Environment=HP_RNSD_LOG=/home/honeypot/.reticulum/logfile
+ExecStart=/usr/bin/python3 /usr/local/bin/honeypot-collector.py
+Nice=10

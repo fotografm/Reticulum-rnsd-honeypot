@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Honeypot data — never commit captures, logs, or the DB
+*.pcap
+*.jsonl
+*.db
+honeypot.db
+connections.jsonl

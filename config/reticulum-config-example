@@ -1,0 +1,20 @@
+# Reticulum config for the rnsd honeypot — copy to ~/.reticulum/config
+#
+# Observe-only: transport disabled (never relays), TCPServerInterface on 4242,
+# verbose logging. rnsd generates a throwaway identity on first run.
+
+[reticulum]
+  enable_transport = No
+  share_instance = Yes
+  panic_on_interface_error = No
+
+[logging]
+  loglevel = 6                   # verbose; 7 = debug
+
+[interfaces]
+
+  [[Honeypot TCP 4242]]
+    type = TCPServerInterface
+    interface_enabled = True
+    listen_ip = 0.0.0.0
+    listen_port = 4242
