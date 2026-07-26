@@ -18,3 +18,17 @@
     interface_enabled = True
     listen_ip = 0.0.0.0
     listen_port = 4242
+
+  # --- Optional: observe REAL RNS traffic (Scenario 2) ---
+  # Add an OUTBOUND client interface to a public Reticulum hub so rnsd joins the
+  # network and receives its announces / path traffic. Transport stays disabled
+  # above, so you remain a passive leaf (you observe, you do not relay). The hub
+  # traffic then rides this outbound link (not the 4242 listener) and shows up in
+  # the rnsd log / announce feed. Find current community & testnet hubs at
+  # https://reticulum.network and the Reticulum community (hubs come and go).
+  #
+  #  [[RNS Testnet Hub]]
+  #    type = TCPClientInterface
+  #    interface_enabled = yes
+  #    target_host = <hub-host-or-ip>
+  #    target_port = <hub-port>

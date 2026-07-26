@@ -62,6 +62,7 @@ Any stateful firewall will do — the implementation is up to you. The principle
 
 - A Linux host or VM on an isolated segment (developed on Debian 13).
 - `python3`, `tcpdump`, `tshark`, and the Reticulum stack (`rns`).
+- `tcpflow` — optional, for the live payload view and the dashboard.
 
 ## Install
 
@@ -139,6 +140,61 @@ regardless, so any connection can be re-examined by hand.
   persistent or reused.
 - **No phone-home:** the collector makes zero outbound connections. Enrich with
   GeoIP / reputation off-box if you want it.
+
+## Observing real peers (optional)
+
+Out of the box the honeypot only catches whatever *dials in* to 4242 — mostly
+internet scanners. Reticulum doesn't discover-and-connect to listening TCP
+servers, so joining a network doesn't make peers connect to you. To watch **real
+RNS traffic**, add an **outbound** client interface to a public Reticulum hub (see
+the commented block in `config/reticulum-config-example`):
+
+```
+[[RNS Testnet Hub]]
+  type = TCPClientInterface
+  interface_enabled = yes
+  target_host = <hub-host-or-ip>
+  target_port = <hub-port>
+```
+
+`enable_transport` stays `No`, so you remain a **passive leaf** — you receive the
+network's announces and path traffic but never relay for anyone. Note the traffic
+then arrives on this **outbound** connection to the hub, *not* on the 4242
+listener, so it shows up in the **rnsd log** (and the announce feed below), not in
+the 4242 pcap/DB. Current community and testnet hubs are listed at
+<https://reticulum.network> and via the Reticulum community — they come and go, so
+pick a live one.
+
+## Live dashboard (optional)
+
+`honeypot-dashboard.py` is a tiny stdlib-only web UI that streams four live feeds
+into a 2×2 grid over Server-Sent Events: the rnsd log, `tcpflow` on the hub link,
+`tcpflow` on 4242, and a live **LXMF / propagation / nomadnet announce feed**
+(`lxmf-announce-feed.py`, which attaches to the running rnsd as a shared-instance
+client).
+
+> ⚠️ This runs a service **on** the honeypot, which is the one thing the Security
+> section says to avoid. It's deliberately minimal, **read-only**, makes no
+> outbound calls, and every feed line is inserted with `textContent` (never HTML)
+> so attacker-controlled bytes on the wire can't inject script into your browser.
+> **Bind it to localhost or a management interface only — never expose it to the
+> internet**, and prefer running it off-box if you can.
+
+```sh
+sudo install -m 0755 honeypot-dashboard.py lxmf-announce-feed.py /usr/local/bin/
+sudo cp systemd/honeypot-dashboard.service /etc/systemd/system/
+# Edit the Environment= lines in the unit: HP_IFACE, HP_LOGFILE, HP_HOST/HP_PORT,
+# HP_RNS_PY (a python that can 'import RNS', e.g. your pipx venv python),
+# HP_RNS_USER (the account that owns ~/.reticulum, so the announce feed can attach).
+sudo systemctl daemon-reload
+sudo systemctl enable --now honeypot-dashboard.service
+```
+
+Config is all via environment (`HP_IFACE`, `HP_LOGFILE`, `HP_HOST`, `HP_PORT`,
+`HP_RNS_PY`, `HP_RNS_USER`); the four panes are an editable `FEEDS` dict at the top
+of the script. Note `rns` installed via `pipx` lives in a venv whose `python`
+isn't on root's `PATH` — point `HP_RNS_PY` at it (find it from the `rnsd`
+entry-point's shebang).
 
 ## License
 

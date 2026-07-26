@@ -1,0 +1,23 @@
+[Unit]
+Description=rnsd honeypot live dashboard (optional, read-only web UI)
+After=network-online.target rnsd-honeypot.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/tmp
+# Runs as root so tcpflow can capture. Keep it bound to localhost / a management
+# interface (HP_HOST) — never expose this to the internet.
+# Uncomment and adjust as needed:
+#Environment=HP_IFACE=eth0
+#Environment=HP_LOGFILE=/home/USER/.reticulum/logfile
+#Environment=HP_HOST=127.0.0.1
+#Environment=HP_PORT=8000
+#Environment=HP_RNS_PY=/home/USER/.local/pipx/venvs/rns/bin/python
+#Environment=HP_RNS_USER=USER
+ExecStart=/usr/bin/python3 /usr/local/bin/honeypot-dashboard.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
