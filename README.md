@@ -108,7 +108,7 @@ Live view:
 
 ```sh
 sudo tcpdump  -i <iface> -nn -A port 4242     # raw wire
-sudo tcpflow  -i <iface> -c -g port 4242      # reassembled payload transcript
+sudo tcpflow -i <iface> -c port 4242 | sed -u 's/\x1b\[[0-9;]*m//g'   # reassembled payload; sed strips tcpflow's ANSI colour so it's readable on any terminal
 tail -f ~/.reticulum/logfile                  # RNS-level events
 ```
 
@@ -142,4 +142,4 @@ regardless, so any connection can be re-examined by hand.
 
 ## License
 
-No license is set yet — add one before publishing if you want others to reuse it.
+[MIT](LICENSE) © 2026 fotografm.

@@ -74,7 +74,7 @@ def tshark_rows(pcap):
            "-e", "tcp.stream", "-e", "frame.time_epoch",
            "-e", "ip.src", "-e", "tcp.srcport", "-e", "tcp.dstport",
            "-e", "tcp.len", "-e", "tcp.flags.syn", "-e", "tcp.flags.fin",
-           "-e", "data.data", "-E", "separator=|"]
+           "-e", "tcp.payload", "-E", "separator=|"]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     except (OSError, subprocess.SubprocessError) as e:

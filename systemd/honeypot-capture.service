@@ -7,8 +7,11 @@ Wants=network-online.target
 Type=simple
 # Replace IFACE with this host's network interface (find it with: ip -br addr).
 # %%Y%%m... is doubled because systemd treats a single % as a specifier.
+# -G 600 rotates the pcap every 10 min, matching the collector timer so the DB
+# stays ~10 min fresh. Raise it (e.g. 3600 = hourly) for fewer, larger files, at
+# the cost of freshness and splitting any long-lived connection across pcaps.
 ExecStartPre=/bin/mkdir -p /var/log/honeypot/pcap
-ExecStart=/usr/bin/tcpdump -i IFACE -nn -U -Z root -w /var/log/honeypot/pcap/4242-%%Y%%m%%d-%%H%%M%%S.pcap -G 3600 port 4242
+ExecStart=/usr/bin/tcpdump -i IFACE -nn -U -Z root -w /var/log/honeypot/pcap/4242-%%Y%%m%%d-%%H%%M%%S.pcap -G 600 port 4242
 Restart=always
 RestartSec=5
 
